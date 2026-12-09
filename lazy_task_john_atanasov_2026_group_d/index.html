@@ -17,6 +17,20 @@
 
   <section class="dbg" id="dbg" aria-label="Code and debugger"></section>
 
+  <div class="menu-wrap">
+    <div class="menu" id="menu" hidden role="dialog" aria-label="Menu">
+      <h2>Stage</h2>
+      <ul class="menu-stages" id="menuStages"></ul>
+      <label class="menu-opt" for="watchToggle">
+        <span>Watch table<small>Local variables under the code (stage 3)</small></span>
+        <input type="checkbox" class="switch" id="watchToggle" role="switch">
+      </label>
+    </div>
+    <button type="button" class="ctl" id="menuBtn" aria-label="Menu" title="Menu" aria-expanded="false" aria-controls="menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"/><path d="M5 12h14"/><path d="M5 17h14"/></svg>
+    </button>
+  </div>
+
   <div class="dock">
     <form class="word-form" id="wordForm" hidden autocomplete="off">
       <input id="wordInput" type="text" maxlength="20" spellcheck="false"

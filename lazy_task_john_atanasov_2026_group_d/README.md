@@ -20,19 +20,32 @@ Deployed with GitHub Pages from `main`.
 - Hover the column to see each word's place in the order (`1.`, `2.`, ...).
 
 ## Stage 3: the code, step by step
-- The solution appears on the left, version by version (12 versions, as on slides 2–13 of the lesson deck);
-  lines keep their final positions and newly added lines flash briefly.
+- The dropdown above the code switches between three example solutions:
+  - **Remove the first 'b' (only a and b)**: the subtask with only `a` and `b`: erase the first `b`,
+    or the last letter if there is none.
+  - **Brute force: try every removal**: builds every `candidate` and keeps the smallest with
+    `candidate < best`; `candidate` and `best` are drawn under `S`, and at the comparison their
+    first differing letters are boxed in blue / orange.
+  - **Greedy: first S[i] > S[i + 1]** (default): appears version by version (12 versions, as on
+    slides 2–13 of the lesson deck); lines keep their final positions and newly added lines flash
+    briefly. The other two solutions are shown complete.
 - ▶ runs the current version step by step like a debugger (⏸ pauses), ⤼ executes one step,
   ■ stops. The interpreter runs exactly the code shown, so e.g. version 6 (`erase` without
   `break`) really removes several letters.
 - When `cin >> S` runs, you type the word on the right straight into its letter cells
   (lowercase a–z, 2–20 letters): an empty box with a glowing outline and a cursor. After Enter the letters stay exactly where they were typed:
   the word keeps that left edge for the whole run, with its indices and an `i` pointer below;
-  `cout` shows the output underneath.
+  `cout` shows the output underneath, in letter cells as big as the input's, in a green box.
 - `S[i]` / `S[i + 1]` are boxed in blue / orange both in the code and on the letters;
   the letter about to be erased gets a red X, then zooms away.
-- Hover `S`, `i` or `found` in the code to see its value; for `S`, ▸ opens an array view
+- Hover a variable in the code to see its value; for strings, ▸ opens an array view
   with indices.
+- Optional watch table under the code: the local variables in scope and their values
+  (a changed value flashes). Turn it on in the menu.
+
+## Menu (bottom left)
+- ☰ opens a small window: jump to any stage, and the **Watch table** switch
+  (off by default; the choice is remembered in this browser).
 
 ## Controls (bottom center)
 | Icon | Action | Keys |

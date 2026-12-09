@@ -9,9 +9,9 @@
   // `word` is each stage's starting word (a custom word lasts until the
   // stage changes).
   const STAGES = [
-    { mode: "single", word: "aa" },
-    { mode: "collect", word: "baba" },
-    { mode: "code" },
+    { mode: "single", word: "aa", title: "Remove one letter" },
+    { mode: "collect", word: "baba", title: "Every removal, in order" },
+    { mode: "code", title: "The code" },
   ];
 
   // ---------- Timings (ms) ----------
@@ -37,6 +37,10 @@
   const form = document.getElementById("wordForm");
   const input = document.getElementById("wordInput");
   const applyBtn = document.getElementById("wordApply");
+  const menuBtn = document.getElementById("menuBtn");
+  const menu = document.getElementById("menu");
+  const menuStages = document.getElementById("menuStages");
+  const watchToggle = document.getElementById("watchToggle");
 
   let stageIndex = 0;
   let word = STAGES[0].word; // the word in the center; refresh brings it back
@@ -318,6 +322,10 @@
     prevBtn.disabled = stageIndex === 0;
     nextBtn.disabled = stageIndex === STAGES.length - 1;
     editBtn.disabled = mode() === "code"; // stage 3 reads its word with cin
+    [...menuStages.querySelectorAll(".menu-stage")].forEach((b, k) => {
+      if (k === stageIndex) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+    });
   }
 
   function goToStage(i, { fromEnd = false } = {}) {
@@ -404,6 +412,53 @@
   // Click anywhere else closes the field.
   document.addEventListener("pointerdown", e => {
     if (!form.hidden && !form.contains(e.target) && !editBtn.contains(e.target)) closeForm();
+  });
+
+  // ---------- Menu (bottom left): stage + options ----------
+  const WATCH_KEY = "lazyTask.watch";
+
+  STAGES.forEach((st, k) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-stage";
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = `${k + 1}`;
+    b.append(num, st.title);
+    b.addEventListener("click", () => { goToStage(k); closeMenu(); });
+    li.append(b);
+    menuStages.append(li);
+  });
+
+  function openMenu() {
+    menu.hidden = false;
+    menuBtn.setAttribute("aria-expanded", "true");
+  }
+
+  function closeMenu() {
+    if (menu.hidden) return;
+    if (menu.contains(document.activeElement)) document.activeElement.blur();
+    menu.hidden = true;
+    menuBtn.setAttribute("aria-expanded", "false");
+  }
+
+  menuBtn.addEventListener("click", () => (menu.hidden ? openMenu() : closeMenu()));
+  document.addEventListener("pointerdown", e => {
+    if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) closeMenu();
+  });
+  menu.addEventListener("keydown", e => {
+    if (e.key === "Escape") { closeMenu(); menuBtn.focus(); }
+  });
+
+  // The watch table is off by default; the choice is remembered.
+  let watchOn = false;
+  try { watchOn = localStorage.getItem(WATCH_KEY) === "1"; } catch (_) { /* private mode */ }
+  watchToggle.checked = watchOn;
+  CodeStage.setWatch(watchOn);
+  watchToggle.addEventListener("change", () => {
+    CodeStage.setWatch(watchToggle.checked);
+    try { localStorage.setItem(WATCH_KEY, watchToggle.checked ? "1" : "0"); } catch (_) { /* ignore */ }
   });
 
   // Keyboard: R restarts; arrows / PageUp / PageDown (presenter remotes) go
