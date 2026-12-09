@@ -116,44 +116,102 @@ window.CodeStage = (() => {
     };
   }
 
-  function* bruteProgram() {
+  // First B: the input is guaranteed to hold only a and b, with at least one b.
+  function* firstBProgram(has) {
     yield { line: 5 };
-    yield { line: 6 }; vm.S = "";
-    vm.S = yield { line: 7, input: true };
-    yield { line: 9, assign: "best" }; vm.best = vm.S;
-    yield { line: 10, erase: ["best", 0], marks: [["best", 0, "x"]] }; vm.best = vm.best.slice(1);
-    yield { line: 11, part: "init" }; vm.i = 1;
-    for (;;) {
-      yield { line: 11, part: "cond" };
-      if (!(vm.i < vm.S.length)) break;
-      yield { line: 12, assign: "candidate" }; vm.candidate = vm.S;
-      yield { line: 13, erase: ["candidate", vm.i], marks: [["candidate", vm.i, "x"]] };
-      vm.candidate = vm.candidate.slice(0, vm.i) + vm.candidate.slice(vm.i + 1);
-      // candidate < best is decided at the first position where they differ.
-      let k = 0;
-      while (k < vm.best.length && vm.candidate[k] === vm.best[k]) k++;
-      const marks = k < vm.best.length ? [["candidate", k, "si"], ["best", k, "si1"]] : [];
-      yield { line: 14, part: "cond", uses: true, marks };
-      if (vm.candidate < vm.best) { yield { line: 15, assign: "best" }; vm.best = vm.candidate; }
-      vm.candidate = undefined; // candidate lives only inside one iteration
-      yield { line: 11, part: "incr" };
-      vm.i++;
+    if (has(6)) { yield { line: 6 }; vm.S = ""; }
+    if (has(7)) { vm.S = yield { line: 7, input: true }; }
+    if (has(9)) {
+      yield { line: 9, part: "init" };
+      vm.i = 0;
+      for (;;) {
+        yield { line: 9, part: "cond" };
+        if (!(vm.i < vm.S.length)) break;
+        let stop = false;
+        if (has(10)) {
+          yield { line: 10, part: "cond", uses: true, marks: [["S", vm.i, "si"]] };
+          if (vm.S[vm.i] === "b") {
+            if (has(11)) {
+              yield { line: 11, erase: ["S", vm.i], marks: [["S", vm.i, "x"]] };
+              vm.S = vm.S.slice(0, vm.i) + vm.S.slice(vm.i + 1);
+            }
+            if (has(12)) { yield { line: 12 }; stop = true; }
+          }
+        }
+        if (stop) break;
+        yield { line: 9, part: "incr" };
+        vm.i++;
+      }
+      vm.i = undefined;
     }
-    vm.i = undefined;
-    yield { line: 19 }; vm.out += vm.best + "\n";
+    if (has(16)) { yield { line: 16 }; vm.out += vm.S + "\n"; }
+    yield { line: 17 };
+  }
+
+  function* bruteProgram(has) {
+    yield { line: 5 };
+    if (has(6)) { yield { line: 6 }; vm.S = ""; }
+    if (has(7)) { vm.S = yield { line: 7, input: true }; }
+    if (has(9)) { yield { line: 9, assign: "best" }; vm.best = vm.S; }
+    if (has(10)) {
+      yield { line: 10, erase: ["best", 0], marks: [["best", 0, "x"]] };
+      vm.best = vm.best.slice(1);
+    }
+    if (has(11)) {
+      yield { line: 11, part: "init" };
+      vm.i = 1;
+      for (;;) {
+        yield { line: 11, part: "cond" };
+        if (!(vm.i < vm.S.length)) break;
+        if (has(12)) { yield { line: 12, assign: "candidate" }; vm.candidate = vm.S; }
+        if (has(13)) {
+          yield { line: 13, erase: ["candidate", vm.i], marks: [["candidate", vm.i, "x"]] };
+          vm.candidate = vm.candidate.slice(0, vm.i) + vm.candidate.slice(vm.i + 1);
+        }
+        if (has(14)) {
+          // candidate < best is decided at the first position where they differ.
+          let k = 0;
+          while (k < vm.best.length && vm.candidate[k] === vm.best[k]) k++;
+          const marks = k < vm.best.length ? [["candidate", k, "si"], ["best", k, "si1"]] : [];
+          yield { line: 14, part: "cond", uses: true, marks };
+          if (vm.candidate < vm.best && has(15)) { yield { line: 15, assign: "best" }; vm.best = vm.candidate; }
+        }
+        vm.candidate = undefined; // candidate lives only inside one iteration
+        yield { line: 11, part: "incr" };
+        vm.i++;
+      }
+      vm.i = undefined;
+    }
+    if (has(19)) { yield { line: 19 }; vm.out += vm.best + "\n"; }
     yield { line: 20 };
   }
 
-  const allLines = lines => [new Set(lines.map((_, k) => k + 1))];
+  // Steps: the lines each step adds to the code.
+  const steps = added => {
+    let acc = [];
+    return added.map(a => new Set(acc = acc.concat(a)));
+  };
 
   // ---------- The solutions ----------
   const GREEDY_LINES = scanLines(
     [V("i"), " < ", V("S"), ".", ["fn", "size"], "() - ", ["nu", "1"]],
     [U("si", [V("S"), "[", V("i"), "]"]), " > ", U("si1", [V("S"), "[", V("i"), " + ", ["nu", "1"], "]"])]);
 
-  const FIRSTB_LINES = scanLines(
-    [V("i"), " < ", V("S"), ".", ["fn", "size"], "()"],
-    [U("si", [V("S"), "[", V("i"), "]"]), " == ", ["st", "'b'"]]);
+  const FIRSTB_LINES = [
+    ...HEAD,
+    /*  9 */ L(1, ["kw", "for"], " (",
+                P("init", [["ty", "int"], " ", V("i"), " = ", ["nu", "0"]]), "; ",
+                P("cond", [V("i"), " < ", V("S"), ".", ["fn", "size"], "()"]), "; ",
+                P("incr", [V("i"), "++"]), ") {"),
+    /* 10 */ L(2, ["kw", "if"], " (", P("cond", [U("si", [V("S"), "[", V("i"), "]"]), " == ", ["st", "'b'"]]), ") {"),
+    /* 11 */ L(3, V("S"), ".", ["fn", "erase"], "(", V("i"), ", ", ["nu", "1"], ");"),
+    /* 12 */ L(3, ["kw", "break"], ";"),
+    /* 13 */ L(2, "}"),
+    /* 14 */ L(1, "}"),
+    /* 15 */ L(0),
+    /* 16 */ L(1, "cout << ", V("S"), " << endl;"),
+    /* 17 */ L(0, "}"),
+  ];
 
   const BRUTE_LINES = [
     ...HEAD,
@@ -176,41 +234,42 @@ window.CodeStage = (() => {
 
   const SOLUTIONS = [
     {
-      title: "Remove the first 'b' (only a and b)",
+      title: "First B",
       lines: FIRSTB_LINES,
-      blocks: SCAN_BLOCKS,
-      versions: allLines(FIRSTB_LINES),
-      program: scanProgram(S => S.length,
-        i => ({ line: 11, part: "cond", uses: true, marks: [["S", i, "si"]] }),
-        (S, i) => S[i] === "b"),
-      vars: [["S", "string"], ["found", "bool"], ["i", "int"]],
+      blocks: [
+        { open: 5, from: 6, to: 16, level: 1 },
+        { open: 9, from: 10, to: 13, level: 2 },
+        { open: 10, from: 11, to: 12, level: 3 },
+      ],
+      versions: steps([[1, 3, 5, 17], [6], [7], [9, 14], [10, 13], [11], [12], [16]]),
+      program: firstBProgram,
+      vars: [["S", "string"], ["i", "int"]],
       extra: [],
       top: 0.36,
+      // the subtask: only a and b, and there is a b
+      letters: /[^ab]/g,
+      valid: w => w.includes("b"),
     },
     {
-      title: "Brute force: try every removal",
+      title: "Brute force",
       lines: BRUTE_LINES,
       blocks: [
         { open: 5, from: 6, to: 19, level: 1 },
         { open: 11, from: 12, to: 16, level: 2 },
         { open: 14, from: 15, to: 15, level: 3 },
       ],
-      versions: allLines(BRUTE_LINES),
+      versions: steps([[1, 3, 5, 20], [6], [7], [9], [10], [11, 17], [12], [13], [14, 16], [15], [19]]),
       program: bruteProgram,
       vars: [["S", "string"], ["best", "string"], ["i", "int"], ["candidate", "string"]],
       extra: ["candidate", "best"],
       top: 0.14,
     },
     {
-      title: "Greedy: first S[i] > S[i + 1]",
+      title: "Full",
       lines: GREEDY_LINES,
       blocks: SCAN_BLOCKS,
-      // The versions (lesson slides 2–13): lines added at each step.
-      versions: (() => {
-        const added = [[1, 3, 5, 23], [6], [7], [10, 16], [11, 15], [12], [14], [22], [9], [13], [18, 20], [19]];
-        let acc = [];
-        return added.map(a => new Set(acc = acc.concat(a)));
-      })(),
+      // As on slides 2–13 of the lesson deck.
+      versions: steps([[1, 3, 5, 23], [6], [7], [10, 16], [11, 15], [12], [14], [22], [9], [13], [18, 20], [19]]),
       program: scanProgram(S => S.length - 1,
         i => ({ line: 11, part: "cond", uses: true, marks: [["S", i, "si"], ["S", i + 1, "si1"]] }),
         (S, i) => S[i] > S[i + 1]),
@@ -327,8 +386,8 @@ window.CodeStage = (() => {
     stepBtn = button("dbgStep", "Next step (F10)", ICONS.step);
     stopBtn = button("dbgStop", "Stop (Shift+F5)", ICONS.stop);
     verBox = el("div", "ver");
-    verPrev = button("verPrev", "Previous code version", ICONS.prev);
-    verNext = button("verNext", "Next code version", ICONS.next);
+    verPrev = button("verPrev", "Previous step of the code", ICONS.prev);
+    verNext = button("verNext", "Next step of the code", ICONS.next);
     verText = el("span", "ver-text");
     verBox.append(verPrev, verText, verNext);
     bar.append(sol, playBtn, stepBtn, stopBtn, verBox);
@@ -340,7 +399,11 @@ window.CodeStage = (() => {
     watchEl.setAttribute("aria-label", "Local variables");
     watchEl.hidden = !watchOn;
 
-    codePane.append(bar, codeEl, watchEl);
+    // The watch table hangs under the code without taking part in the
+    // layout: turning it on or off never moves the code.
+    const codeWrap = el("div", "code-wrap");
+    codeWrap.append(codeEl, watchEl);
+    codePane.append(bar, codeWrap);
 
     // Right: the word S, at one fixed spot for the whole run. When cin runs,
     // the same cells become the input box: letters appear as they are typed.
@@ -444,12 +507,12 @@ window.CodeStage = (() => {
     return true;
   }
 
-  // Switching solution shows its complete code.
+  // Switching solution starts again from its first step.
   function setSolution(k) {
     if (k === si) return;
     stop();
     si = k;
-    vi = sol().versions.length - 1;
+    vi = 0; // a new solution starts from its first step
     buildCode();
     showVersion(false);
     render();
@@ -777,7 +840,7 @@ window.CodeStage = (() => {
 
   function submitCin() {
     const w = sanitize(cinInput.value);
-    if (w.length < MIN_LEN) {
+    if (w.length < MIN_LEN || (sol().valid && !sol().valid(w))) {
       sBox.classList.remove("invalid"); void sBox.offsetWidth; sBox.classList.add("invalid");
       return;
     }
@@ -802,7 +865,8 @@ window.CodeStage = (() => {
   }
 
   function sanitize(v) {
-    return v.toLowerCase().replace(/[^a-z]/g, "").slice(0, MAX_LEN);
+    // First B reads only a and b (the subtask); the others any a–z.
+    return v.toLowerCase().replace(sol().letters || /[^a-z]/g, "").slice(0, MAX_LEN);
   }
 
   // ---------- Hover: variable values ----------
@@ -943,12 +1007,12 @@ window.CodeStage = (() => {
   }
 
   return {
-    // Enter the stage. The greedy solution starts at its first version (or the
-    // last one when coming back); the others always show their full code.
+    // Enter the stage: the chosen solution starts at its first step (or the
+    // last one when coming back from a later stage).
     enter(fromEnd = false) {
       ensureBuilt();
       stop();
-      vi = (fromEnd || si !== DEFAULT_SOLUTION) ? sol().versions.length - 1 : 0;
+      vi = fromEnd ? sol().versions.length - 1 : 0;
       showVersion(false);
     },
     leave() { if (built) { stop(); closeSolMenu(); tipVar = null; tip.hidden = true; } },

@@ -391,6 +391,8 @@ body[data-mode="code"] .column { display: none; }
   display: flex;
   flex-direction: column;
   justify-content: center;
+  /* room under the code for the watch table (same with it on or off) */
+  padding-bottom: 3em;
   font-size: min(22px, calc((100vh - 170px) / 36), calc(47vw / 30));
 }
 
@@ -785,11 +787,12 @@ body[data-mode="code"] .column { display: none; }
 
 /* ---------- Stage 3: watch table (local variables) ---------- */
 
-.dbg.with-watch .dbg-code {
-  font-size: min(20px, calc((100vh - 170px) / 44), calc(47vw / 30));
-}
+.code-wrap { position: relative; }
 .watch {
-  margin: 1.2em 0 0 var(--gut, 1.6em);
+  position: absolute;
+  left: 1.6em;
+  top: 100%;
+  margin-top: 0.9em;
   font-family: var(--code-font);
 }
 .watch[hidden] { display: none; }
