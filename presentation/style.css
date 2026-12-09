@@ -3,7 +3,6 @@
   --bg: #ffffff;
   --fg: #111111;
   --accent: #e11d2e;
-  --letter-size: clamp(72px, 14vw, 200px);
   --cell: 0.9em; /* width and height of the square cell each letter sits in */
 }
 
@@ -39,6 +38,9 @@ body {
 /* The anchor keeps the width of the original word, so the word is centered
    at the start and stays left-aligned to that spot as letters are removed. */
 .word-anchor {
+  /* Letters shrink for longer words so the whole word fits on screen.
+     --n is the number of letters in the starting word (set from JS). */
+  --letter-size: min(clamp(72px, 14vw, 200px), calc(86vw / (var(--n, 2) * 0.9)));
   font-size: var(--letter-size);
   display: flex;
   justify-content: flex-start;
@@ -47,7 +49,6 @@ body {
 .word {
   position: relative;
   display: flex;
-  font-size: var(--letter-size);
   line-height: 1;
 }
 
@@ -99,7 +100,7 @@ body {
   pointer-events: none;
 }
 
-.letter:hover .cross,
+.letter:hover:not(:disabled) .cross,
 .letter:focus-visible .cross,
 .letter.removing .cross {
   opacity: 0.55;
@@ -109,4 +110,121 @@ body {
 
 .letter.removing {
   pointer-events: none;
+}
+
+/* Only one letter may be removed: after that the word is read-only. */
+.letter:disabled {
+  cursor: default;
+}
+
+/* ---------- Controls (bottom center) ---------- */
+
+.dock {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.controls {
+  display: flex;
+  gap: 6px;
+}
+
+/* Faint at rest so they don't compete with the word; clearer when the
+   pointer is over the toolbar; full strength on the hovered button. */
+.controls:hover .ctl:not(:disabled),
+.controls:focus-within .ctl:not(:disabled) {
+  opacity: 0.6;
+}
+
+.ctl {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.32;
+  cursor: pointer;
+  transition: opacity 150ms ease, background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ctl svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dock .ctl:is(:hover, :focus-visible, [aria-expanded="true"]):not(:disabled) {
+  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.ctl:focus { outline: none; }
+.ctl:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--fg) 30%, transparent); }
+
+.ctl:disabled,
+.controls:hover .ctl:disabled {
+  opacity: 0.12;
+  cursor: default;
+}
+
+/* Small "new word" field that opens above the controls. */
+.word-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 14%, transparent),
+              0 6px 20px color-mix(in srgb, var(--fg) 10%, transparent);
+  animation: pop-in 160ms ease-out;
+}
+
+.word-form[hidden] { display: none; }
+
+.word-form input {
+  width: 11em;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg);
+  font: 18px/1.2 Arial, "Liberation Sans", Helvetica, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.word-form input::placeholder {
+  color: color-mix(in srgb, var(--fg) 35%, transparent);
+}
+
+.word-form .ctl {
+  width: 34px;
+  height: 34px;
+  opacity: 0.8;
+}
+
+.word-form .ctl:disabled {
+  opacity: 0.25;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
 }
