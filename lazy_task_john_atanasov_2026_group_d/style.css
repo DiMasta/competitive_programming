@@ -134,7 +134,7 @@ body {
 
 .row {
   position: absolute;
-  left: 0;
+  left: var(--num-w, 0px);
   top: 0;
   display: flex;
   line-height: 1;
@@ -144,6 +144,26 @@ body {
 }
 
 .row.pending { opacity: 0; }
+
+/* Order number left of each word; shown while the column is hovered. */
+.rank {
+  position: absolute;
+  right: 100%;
+  top: 0;
+  height: var(--cell);
+  display: flex;
+  align-items: center;
+  padding-right: 0.45em;
+  font-size: 0.72em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--fg) 45%, transparent);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.column:hover .rank { opacity: 1; }
 
 /* "Already have this one": tint the row for a moment. */
 .row::before {

@@ -5,9 +5,11 @@
   // single:  remove one letter, the rest slide left.
   // collect: every removal sends the formed word to an alphabetical column on
   //          the left, and the full word comes back for the next removal.
+  // `word` is each stage's starting word (a custom word lasts until the
+  // stage changes).
   const STAGES = [
-    { mode: "single" },
-    { mode: "collect" },
+    { mode: "single", word: "aa" },
+    { mode: "collect", word: "baba" },
   ];
 
   // ---------- Timings (ms) ----------
@@ -35,7 +37,7 @@
   const applyBtn = document.getElementById("wordApply");
 
   let stageIndex = 0;
-  let word = "aa";      // the word in the center; refresh brings it back
+  let word = STAGES[0].word; // the word in the center; refresh brings it back
   let busy = false;     // a removal is animating
   let rows = [];        // column rows, sorted: { word, index, el }
   let geo = null;       // current layout, see computeLayout()
@@ -57,7 +59,10 @@
       const m = n - 1;                       // letters per formed word
       g.colCell = Math.max(8, Math.floor(Math.min(34, (0.24 * V) / m, (0.8 * H) / (n * 1.2))));
       g.rowH = Math.round(g.colCell * 1.2);
-      g.colX = Math.round(Math.max(24, 0.04 * V));
+      // Room on the left for the order numbers ("12.") shown on hover.
+      const colFont = g.colCell / 0.9;
+      g.numW = Math.ceil(colFont * (0.56 * String(n).length + 0.28 + 0.4));
+      g.colX = Math.round(Math.max(24, 0.04 * V)) + g.numW;
       g.colY = Math.round((H - n * g.rowH) / 2); // room for all n words, centered
       const gap = Math.max(32, 0.03 * V);
       budget = V - 2 * (g.colX + m * g.colCell + gap);
@@ -79,11 +84,17 @@
     anchor.style.left = `${geo.x}px`;
     anchor.style.top = `${geo.y}px`;
     if (mode() === "collect") {
-      columnEl.style.left = `${geo.colX}px`;
+      // The column box covers the numbers and every row, so hovering anywhere
+      // over it (gaps included) keeps the numbers visible.
+      columnEl.style.left = `${geo.colX - geo.numW}px`;
       columnEl.style.top = `${geo.colY}px`;
+      columnEl.style.width = `${geo.numW + (geo.n - 1) * geo.colCell}px`;
+      columnEl.style.height = `${rows.length * geo.rowH}px`;
+      columnEl.style.setProperty("--num-w", `${geo.numW}px`);
       rows.forEach((r, i) => {
         sizeCells(r.el, geo.colCell);
         r.el.style.setProperty("--row-y", `${rowOffset(i)}px`);
+        r.rankEl.textContent = `${i + 1}.`;
       });
     }
   }
@@ -247,8 +258,11 @@
     const rowEl = document.createElement("li");
     rowEl.className = "row pending";
     rowEl.setAttribute("aria-label", formed);
-    rowEl.append(...[...formed].map(ch => makeGlyphCell(ch)));
-    const row = { word: formed, index, el: rowEl };
+    const rankEl = document.createElement("span");
+    rankEl.className = "rank";
+    rankEl.setAttribute("aria-hidden", "true");
+    rowEl.append(rankEl, ...[...formed].map(ch => makeGlyphCell(ch)));
+    const row = { word: formed, index, el: rowEl, rankEl };
     rows.splice(pos, 0, row);
 
     // Place the new row before showing it so it doesn't slide in from 0.
@@ -306,6 +320,7 @@
   function goToStage(i) {
     if (i < 0 || i >= STAGES.length || i === stageIndex) return;
     stageIndex = i;
+    word = STAGES[i].word;
     closeForm();
     updateStageButtons();
     reset();
@@ -334,6 +349,8 @@
 
   function closeForm() {
     if (form.hidden) return;
+    // Let go of the field first, so keys (R, arrows) work right away.
+    if (form.contains(document.activeElement)) document.activeElement.blur();
     form.hidden = true;
     editBtn.setAttribute("aria-expanded", "false");
   }
