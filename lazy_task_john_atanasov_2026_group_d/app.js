@@ -5,11 +5,13 @@
   // single:  remove one letter, the rest slide left.
   // collect: every removal sends the formed word to an alphabetical column on
   //          the left, and the full word comes back for the next removal.
+  // code:    the solution, version by version, with a debugger (code-stage.js).
   // `word` is each stage's starting word (a custom word lasts until the
   // stage changes).
   const STAGES = [
     { mode: "single", word: "aa" },
     { mode: "collect", word: "baba" },
+    { mode: "code" },
   ];
 
   // ---------- Timings (ms) ----------
@@ -315,19 +317,38 @@
   function updateStageButtons() {
     prevBtn.disabled = stageIndex === 0;
     nextBtn.disabled = stageIndex === STAGES.length - 1;
+    editBtn.disabled = mode() === "code"; // stage 3 reads its word with cin
   }
 
-  function goToStage(i) {
+  function goToStage(i, { fromEnd = false } = {}) {
     if (i < 0 || i >= STAGES.length || i === stageIndex) return;
+    if (mode() === "code") CodeStage.leave();
     stageIndex = i;
-    word = STAGES[i].word;
+    if (STAGES[i].word) word = STAGES[i].word;
     closeForm();
+    document.body.dataset.mode = mode();
     updateStageButtons();
-    reset();
+    if (mode() === "code") {
+      sessionId++;
+      busy = false;
+      clearColumn();
+      wordEl.replaceChildren();
+      CodeStage.enter(fromEnd);
+    } else {
+      reset();
+    }
+  }
+
+  // Next/previous: in stage 3 this walks through the code versions first,
+  // like slides, and only then changes stage.
+  function navigate(delta) {
+    if (mode() === "code" && CodeStage.navigate(delta)) return;
+    goToStage(stageIndex + delta, { fromEnd: delta < 0 });
   }
 
   function restart() {
-    reset();
+    if (mode() === "code") CodeStage.restart();
+    else reset();
     refreshBtn.querySelector("svg").animate(
       [{ transform: "rotate(0deg)" }, { transform: "rotate(-360deg)" }],
       { duration: 450, easing: "cubic-bezier(.4, 0, .2, 1)" }
@@ -385,16 +406,22 @@
     if (!form.hidden && !form.contains(e.target) && !editBtn.contains(e.target)) closeForm();
   });
 
-  // Keyboard: R restarts; arrows / PageUp / PageDown (presenter remotes) change stage.
+  // Keyboard: R restarts; arrows / PageUp / PageDown (presenter remotes) go
+  // to the next/previous code version or stage; F5 / F10 / Shift+F5 debug.
   document.addEventListener("keydown", e => {
-    if (e.target === input || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest("input, textarea") || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (mode() === "code" && CodeStage.key(e)) { e.preventDefault(); return; }
     if (e.key === "r" || e.key === "R") restart();
-    else if (e.key === "ArrowRight" || e.key === "PageDown") goToStage(stageIndex + 1);
-    else if (e.key === "ArrowLeft" || e.key === "PageUp") goToStage(stageIndex - 1);
+    else if (e.key === "ArrowRight" || e.key === "PageDown") navigate(1);
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") navigate(-1);
   });
 
-  window.addEventListener("resize", applyLayout);
+  window.addEventListener("resize", () => {
+    if (mode() === "code") CodeStage.layout();
+    else applyLayout();
+  });
 
+  document.body.dataset.mode = mode();
   updateStageButtons();
   render();
 })();
