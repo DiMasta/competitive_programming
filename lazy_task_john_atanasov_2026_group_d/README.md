@@ -25,9 +25,10 @@ Deployed with GitHub Pages from `main`.
 - ▶ runs the current version step by step like a debugger (⏸ pauses), ⤼ executes one step,
   ■ stops. The interpreter runs exactly the code shown, so e.g. version 6 (`erase` without
   `break`) really removes several letters.
-- When `cin >> S` runs, an input box appears on the right (lowercase a–z, 2–20 letters).
-- On the right, `S` is drawn letter by letter with its indices and an `i` pointer; conditions
-  show their evaluation (`'b' > 'a' → true`); `cout` shows the output.
+- When `cin >> S` runs, you type the word on the right straight into its letter cells
+  (lowercase a–z, 2–20 letters). After Enter the letters stay exactly where they were typed:
+  the word keeps that left edge for the whole run, with its indices and an `i` pointer below;
+  `cout` shows the output underneath.
 - `S[i]` / `S[i + 1]` are boxed in blue / orange both in the code and on the letters;
   the letter about to be erased gets a red X, then zooms away.
 - Hover `S`, `i` or `found` in the code to see its value; for `S`, ▸ opens an array view

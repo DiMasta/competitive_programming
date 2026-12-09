@@ -83,13 +83,12 @@ window.CodeStage = (() => {
       for (;;) {
         const lim = vm.S.length - 1;
         const go = vm.i < lim;
-        yield { line: 10, part: "cond", eval: { expr: "i < S.size() - 1", vals: [[`${vm.i} < ${lim}`]], result: go } };
+        yield { line: 10, part: "cond" };
         if (!go) break;
         let stop = false;
         if (has(11)) {
           const i = vm.i, a = vm.S[i], b = vm.S[i + 1];
-          yield { line: 11, part: "cond", si: i, si1: i + 1,
-                  eval: { expr: "S[i] > S[i + 1]", vals: [[`'${a}'`, "si"], [">"], [`'${b}'`, "si1"]], result: a > b } };
+          yield { line: 11, part: "cond", si: i, si1: i + 1 };
           if (a > b) {
             if (has(12)) { yield { line: 12, erase: vm.i }; vm.S = vm.S.slice(0, vm.i) + vm.S.slice(vm.i + 1); }
             if (has(13)) { yield { line: 13 }; vm.found = true; }
@@ -103,7 +102,7 @@ window.CodeStage = (() => {
       vm.i = undefined; // i lives only inside the for loop
     }
     if (has(18)) {
-      yield { line: 18, part: "cond", eval: { expr: "!found", vals: [[`!${vm.found}`]], result: !vm.found } };
+      yield { line: 18, part: "cond" };
       if (!vm.found && has(19)) {
         yield { line: 19, erase: vm.S.length - 1 };
         vm.S = vm.S.slice(0, -1);
@@ -115,7 +114,7 @@ window.CodeStage = (() => {
 
   // ---------- DOM ----------
   let root, codeEl, lineEls, guideEls, verText, verPrev, verNext, playBtn, stepBtn, stopBtn;
-  let dataEl, cinForm, cinInput, sBox, sCells, sIdx, sPtr, sName, evalEl, outEl, outPre, tip;
+  let dataEl, cinInput, cinHint, caret, sBox, sCells, sIdx, sPtr, outEl, outPre, tip;
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -218,46 +217,34 @@ window.CodeStage = (() => {
     });
     codePane.append(bar, codeEl);
 
-    // Right: cin input, S, evaluation, output.
+    // Right: the word S, at one fixed spot for the whole run. When cin runs,
+    // the same cells become the input box: letters appear as they are typed.
     dataEl = el("div", "dbg-data");
-
-    cinForm = el("form", "cin");
-    cinForm.hidden = true;
-    cinForm.autocomplete = "off";
-    const cinLabel = el("label", "cin-label");
-    cinLabel.append("cin >> ", el("span", "tk-va", "S"));
-    cinInput = el("input");
-    cinInput.type = "text";
-    cinInput.maxLength = MAX_LEN;
-    cinInput.spellcheck = false;
-    cinInput.setAttribute("autocapitalize", "off");
-    cinInput.setAttribute("aria-label", "Input for cin >> S (lowercase letters a–z)");
-    cinInput.placeholder = "type a word";
-    cinLabel.htmlFor = cinInput.id = "cinInput";
-    const cinHint = el("span", "cin-hint", "Enter ↵");
-    cinForm.append(cinLabel, cinInput, cinHint);
 
     sBox = el("div", "svar");
     sBox.hidden = true;
-    sName = el("span", "svar-name");
-    sName.append(el("span", "tk-va", "S"), " =");
-    const sMain = el("div", "svar-main");
     sCells = el("div", "svar-cells");
+    caret = el("span", "svar-caret");
+    cinInput = el("input", "svar-input");
+    cinInput.type = "text";
+    cinInput.id = "cinInput";
+    cinInput.maxLength = MAX_LEN;
+    cinInput.spellcheck = false;
+    cinInput.autocomplete = "off";
+    cinInput.setAttribute("autocapitalize", "off");
+    cinInput.setAttribute("aria-label", "Input for cin >> S (lowercase letters a–z)");
     sIdx = el("div", "svar-idx");
     sPtr = el("div", "svar-ptr");
     sPtr.append(el("span", "ptr-arrow", "▲"), el("span", "tk-va", "i"));
-    sMain.append(sCells, sIdx, sPtr);
-    sBox.append(sName, sMain);
-
-    evalEl = el("div", "eval");
-    evalEl.hidden = true;
-
+    cinHint = el("div", "svar-hint", "cin >> S   ·   Enter ↵");
     outEl = el("div", "out");
     outEl.hidden = true;
     outPre = el("pre", "out-text");
     outEl.append(el("span", "out-label", "output"), outPre);
-
-    dataEl.append(cinForm, sBox, evalEl, outEl);
+    const sMain = el("div", "svar-main"); // cells + indices; i, caret and input align to it
+    sMain.append(sCells, caret, cinInput, sIdx, sPtr);
+    sBox.append(sMain, cinHint, outEl);
+    dataEl.append(sBox);
 
     tip = el("div", "tip");
     tip.hidden = true;
@@ -377,20 +364,21 @@ window.CodeStage = (() => {
     stopBtn.disabled = !gen;
 
     markData();
-    renderEval();
     renderTip();
   }
 
-  // ---------- Rendering: data side (S, i, evaluation, output) ----------
-  let shown;     // the string currently drawn
-  let cell = 64; // letter cell size (px)
+  // ---------- Rendering: data side (S, i, output) ----------
+  let shown;       // the string currently drawn
+  let cell = 64;   // letter cell size (px)
+  let editing = false;
 
   function clearData() {
     shown = undefined;
+    editing = false;
     sBox.hidden = true;
+    sBox.classList.remove("editing");
     sCells.replaceChildren();
     sIdx.replaceChildren();
-    evalEl.hidden = true;
     outEl.hidden = true;
     outPre.textContent = "";
   }
@@ -405,26 +393,36 @@ window.CodeStage = (() => {
     return c;
   }
 
+  // Letters shrink only for long words; at least 6 cells always fit.
   function sizeFor(n) {
-    const avail = dataEl.clientWidth - 90;
-    return Math.max(26, Math.floor(Math.min(84, avail / Math.max(n, 1), window.innerHeight * 0.14)));
+    const avail = dataEl.clientWidth * 0.92;
+    return Math.max(24, Math.floor(Math.min(84, avail / Math.max(n, 6), window.innerHeight * 0.13)));
   }
 
-  function drawS(s, animate) {
-    shown = s;
-    sBox.hidden = false;
-    cell = sizeFor(s.length);
+  // The word's anchor: a fixed left edge and top, in whole pixels.
+  function placeBox() {
+    const r = dataEl.getBoundingClientRect(); // the pane itself may sit between pixels
+    sBox.style.left = `${Math.round(r.left + r.width * 0.04) - r.left}px`;
+    sBox.style.top = `${Math.round(r.top + r.height * 0.4) - r.top}px`;
+  }
+
+  function setCell(c) {
+    cell = c;
     sBox.style.setProperty("--cell", `${cell}px`);
     sBox.style.fontSize = `${cell / 0.9}px`;
-    sBox.classList.toggle("empty", s.length === 0);
+  }
+
+  function drawIndices(n) {
+    sIdx.replaceChildren(...Array.from({ length: n }, (_, k) => el("span", "sidx", String(k))));
+  }
+
+  function drawS(s) {
+    shown = s;
+    placeBox();
+    sBox.hidden = s.length === 0 && !editing;
+    setCell(sizeFor(s.length));
     sCells.replaceChildren(...[...s].map(makeSCell));
-    if (s.length === 0) sCells.append(el("span", "svar-empty", '""'));
-    sIdx.replaceChildren(...[...s].map((_, k) => el("span", "sidx", String(k))));
-    if (animate) {
-      liveCells().forEach((c, k) => c.animate(
-        [{ opacity: 0, transform: "translateY(0.15em)" }, { opacity: 1, transform: "none" }],
-        { duration: 320, delay: k * 35, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "backwards" }));
-    }
+    drawIndices(s.length);
   }
 
   // Same removal as in stages 1–2: zoom away, letters on the right slide left.
@@ -465,7 +463,7 @@ window.CodeStage = (() => {
   function syncData(ev) {
     if (vm.S === undefined) { sBox.hidden = true; return; }
     if (ev.erase !== undefined && shown !== undefined) eraseAt(ev.erase);
-    else if (vm.S !== shown) drawS(vm.S, ev.line === 7);
+    else if (vm.S !== shown) drawS(vm.S);
     if (vm.out) { outEl.hidden = false; outPre.textContent = vm.out.trimEnd(); }
   }
 
@@ -484,34 +482,65 @@ window.CodeStage = (() => {
     if (showPtr) sPtr.style.transform = `translateX(${i * cell}px)`;
   }
 
-  function renderEval() {
-    if (!cur || !cur.eval) { evalEl.hidden = true; return; }
-    const { expr, vals, result } = cur.eval;
-    evalEl.replaceChildren(
-      el("span", "eval-expr", expr),
-      el("span", "eval-arrow", "→"),
-      ...vals.map(([t, cls]) => el("span", cls ? `eval-val ${cls}` : "eval-op", t)),
-      el("span", "eval-arrow", "→"),
-      el("span", `eval-res ${result ? "yes" : "no"}`, String(result))
-    );
-    evalEl.hidden = false;
-  }
-
-  // ---------- cin ----------
+  // ---------- cin: typing straight into the word's cells ----------
   let lastInput = "baba";
 
   function openCin() {
-    if (!cinForm.hidden) { cinInput.focus(); return; }
-    cinForm.hidden = false;
+    if (editing) { cinInput.focus(); return; }
+    editing = true;
+    sBox.hidden = false;
+    sBox.classList.add("editing");
+    placeBox();
     cinInput.value = lastInput;
     cinInput.focus();
     cinInput.select();
+    renderInput();
+  }
+
+  // Mirror the (invisible) input into the cells: letters, selection, caret.
+  function renderInput() {
+    if (!editing) return;
+    const v = cinInput.value;
+    setCell(sizeFor(v.length + 1));
+    const all = v.length > 0 && cinInput.selectionStart === 0 && cinInput.selectionEnd === v.length;
+    sCells.replaceChildren(...[...v].map(ch => {
+      const c = makeSCell(ch);
+      if (all) c.classList.add("sel");
+      return c;
+    }));
+    sIdx.replaceChildren();
+    caret.style.transform = `translateX(${(all ? v.length : cinInput.selectionEnd) * cell}px)`;
+    caret.classList.toggle("hide", all);
+    cinInput.style.width = `${Math.max(v.length + 1, 6) * cell}px`;
+    // restart the blink so the caret is visible right after typing
+    caret.classList.remove("blink"); void caret.offsetWidth; caret.classList.add("blink");
+  }
+
+  function submitCin() {
+    const w = sanitize(cinInput.value);
+    if (w.length < MIN_LEN) {
+      sBox.classList.remove("invalid"); void sBox.offsetWidth; sBox.classList.add("invalid");
+      return;
+    }
+    lastInput = w;
+    // The typed letters stay exactly where they are: they now are S.
+    editing = false;
+    sBox.classList.remove("editing");
+    cinInput.blur();
+    liveCells().forEach(c => c.classList.remove("sel"));
+    shown = w;
+    drawIndices(w.length);
+    sIdx.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    if (!gen || !cur || !cur.input) return;
+    exec(w);
+    schedule();
   }
 
   function closeCin() {
-    if (cinForm.hidden) return;
-    if (cinForm.contains(document.activeElement)) document.activeElement.blur();
-    cinForm.hidden = true;
+    if (!editing) return;
+    editing = false;
+    sBox.classList.remove("editing");
+    if (document.activeElement === cinInput) cinInput.blur();
   }
 
   function sanitize(v) {
@@ -588,23 +617,18 @@ window.CodeStage = (() => {
     cinInput.addEventListener("input", () => {
       const clean = sanitize(cinInput.value);
       if (clean !== cinInput.value) cinInput.value = clean;
-      cinForm.classList.remove("invalid");
+      sBox.classList.remove("invalid");
+      renderInput();
     });
-    cinForm.addEventListener("submit", e => {
-      e.preventDefault();
-      const w = sanitize(cinInput.value);
-      if (w.length < MIN_LEN) {
-        cinForm.classList.remove("invalid");
-        void cinForm.offsetWidth;
-        cinForm.classList.add("invalid");
-        return;
-      }
-      lastInput = w;
-      closeCin();
-      if (!gen || !cur || !cur.input) return;
-      exec(w);
-      schedule();
+    cinInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); submitCin(); }
     });
+    // Caret moves / selection changes (arrows, Home/End, Ctrl+A, ...).
+    document.addEventListener("selectionchange", () => {
+      if (editing && document.activeElement === cinInput) renderInput();
+    });
+    cinInput.addEventListener("blur", () => caret.classList.add("hide"));
+    cinInput.addEventListener("focus", renderInput);
 
     codeEl.addEventListener("mouseover", e => {
       const t = e.target.closest(".var");
@@ -641,7 +665,11 @@ window.CodeStage = (() => {
       if (e.key === "F10") { if (playing) pause(); step(); return true; }
       return false;
     },
-    layout() { if (built) renderTip(); },
+    layout() {
+      if (!built) return;
+      if (!sBox.hidden) placeBox();
+      renderTip();
+    },
     // For tests.
     get version() { return vi + 1; },
   };
