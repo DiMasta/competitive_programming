@@ -3,7 +3,6 @@
   --bg: #ffffff;
   --fg: #111111;
   --accent: #e11d2e;
-  --cell: 0.9em; /* width and height of the square cell each letter sits in */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,27 +28,34 @@ body {
 }
 
 .stage {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: fixed;
+  inset: 0;
 }
 
-/* The anchor keeps the width of the original word, so the word is centered
-   at the start and stays left-aligned to that spot as letters are removed. */
+/* Positions and sizes of the word and the column are computed in JS in whole
+   pixels, so letters always end exactly on the pixel grid (no blur/jitter
+   when an animation finishes). */
 .word-anchor {
-  /* Letters shrink for longer words so the whole word fits on screen.
-     --n is the number of letters in the starting word (set from JS). */
-  --letter-size: min(clamp(72px, 14vw, 200px), calc(86vw / (var(--n, 2) * 0.9)));
-  font-size: var(--letter-size);
-  display: flex;
-  justify-content: flex-start;
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
 .word {
   position: relative;
   display: flex;
   line-height: 1;
+}
+
+/* One square cell per letter (center word, column rows and flying words). */
+.cell {
+  position: relative;
+  width: var(--cell, 0.9em);
+  height: var(--cell, 0.9em);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 
 .letter {
@@ -62,18 +68,15 @@ body {
   color: inherit;
   font: inherit;
 
-  position: relative;
-  width: var(--cell);
-  height: var(--cell);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
+  /* Always on its own GPU layer: moving letters never switch layers when an
+     animation ends, which is what made them flicker in their final spot. */
+  will-change: transform;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-.letter .glyph {
+.glyph {
   display: block;
   /* lowercase letters sit low in their line box; nudge to optical center.
      A plain offset, not a transform: no extra GPU layer, so the text keeps
@@ -108,13 +111,80 @@ body {
 
 .letter:focus { outline: none; }
 
-.letter.removing {
+.letter.removing,
+.word.busy .letter {
   pointer-events: none;
 }
 
 /* Only one letter may be removed: after that the word is read-only. */
 .letter:disabled {
   cursor: default;
+}
+
+/* ---------- Column of formed words (stage 2) ---------- */
+
+.column {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  line-height: 1;
+  transform: translateY(var(--row-y, 0px));
+  transition: transform 450ms cubic-bezier(.22, 1, .36, 1), opacity 160ms ease;
+  will-change: transform;
+}
+
+.row.pending { opacity: 0; }
+
+/* "Already have this one": tint the row for a moment. */
+.row::before {
+  content: "";
+  position: absolute;
+  inset: -0.12em -0.25em;
+  border-radius: 0.2em;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 max(1.5px, 0.05em) color-mix(in srgb, var(--accent) 70%, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row.flash::before { animation: row-flash 1500ms ease-out; }
+.row.flash { animation: row-flash-text 1500ms ease-out; }
+
+@keyframes row-flash {
+  0%   { opacity: 0; }
+  12%  { opacity: 1; }
+  30%  { opacity: 0.55; }
+  45%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes row-flash-text {
+  0%, 80% { color: var(--accent); }
+  100%    { color: var(--fg); }
+}
+
+/* A formed word on its way from the center to the column. */
+.flyer {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: flex;
+  line-height: 1;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+  pointer-events: none;
+  z-index: 1;
 }
 
 /* ---------- Controls (bottom center) ---------- */
