@@ -4,9 +4,11 @@
   // Stage 1: the starting word.
   const INITIAL_WORD = "aa";
 
-  const REMOVE_MS = 420;   // removed letter: shrink + fade
+  const REMOVE_MS = 650;   // removed letter: zooms away into the distance
   const SLIDE_MS = 520;    // letters on the right: slide left
-  const SLIDE_DELAY = 120; // slide starts shortly after the removal begins
+  const SLIDE_DELAY = 260; // slide starts shortly after the removal begins
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
 
   const anchor = document.getElementById("anchor");
   const wordEl = document.getElementById("word");
@@ -20,8 +22,20 @@
     glyph.className = "glyph";
     glyph.textContent = ch;
     btn.appendChild(glyph);
+    btn.appendChild(makeCross());
     btn.addEventListener("click", () => removeLetter(btn));
     return btn;
+  }
+
+  function makeCross() {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "cross");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", "M18 18 L82 82 M82 18 L18 82");
+    svg.appendChild(path);
+    return svg;
   }
 
   function render(word) {
@@ -67,14 +81,16 @@
       );
     });
 
-    // Removal: the letter rises a little, shrinks and fades; the red square goes with it.
+    // Removal: the letter (with its X) zooms out into the distance and fades.
+    // Scale falls off like perspective (fast at first, then slower) while the
+    // letter dims and softens as it gets "farther" away.
     const out = target.animate(
       [
-        { transform: "translateY(0) scale(1)", opacity: 1, filter: "blur(0)" },
-        { transform: "translateY(-0.06em) scale(1.08)", opacity: 1, filter: "blur(0)", offset: 0.25 },
-        { transform: "translateY(-0.35em) scale(0.35)", opacity: 0, filter: "blur(4px)" }
+        { transform: "scale(1)",    opacity: 1,    filter: "blur(0px)" },
+        { transform: "scale(0.5)",  opacity: 0.85, filter: "blur(0.5px)", offset: 0.5 },
+        { transform: "scale(0.06)", opacity: 0,    filter: "blur(2.5px)" }
       ],
-      { duration: REMOVE_MS, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "forwards" }
+      { duration: REMOVE_MS, easing: "cubic-bezier(.45, 0, .55, 1)", fill: "forwards" }
     );
     out.finished.then(() => target.remove(), () => {});
   }
