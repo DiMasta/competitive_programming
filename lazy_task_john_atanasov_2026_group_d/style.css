@@ -379,11 +379,11 @@ body[data-mode="code"] .column { display: none; }
 .tk-va { color: var(--c-va); }
 .tk-pp { color: var(--c-pp); }
 
-/* Right half: debugger toolbar + code */
-.dbg-right {
+/* Left half: debugger toolbar + code */
+.dbg-code {
   position: fixed;
-  left: 50%;
-  right: 2vw;
+  left: 3vw;
+  right: 50%;
   top: 0;
   bottom: 76px;
   display: flex;
@@ -479,10 +479,10 @@ body[data-mode="code"] .column { display: none; }
 }
 .guide.on { opacity: 1; }
 
-/* Left half: cin input, S, evaluation, output */
-.dbg-left {
+/* Right half: cin input, S, evaluation, output */
+.dbg-data {
   position: fixed;
-  left: 2vw;
+  left: 52vw;
   width: 45vw;
   top: 0;
   bottom: 76px;

@@ -12,7 +12,7 @@ window.CodeStage = (() => {
   // ---------- The program, token by token ----------
   // A segment is: "plain text" | [colorClass, "text"] | V(variable) |
   // P(part, segments) – a sub-expression the debugger can highlight |
-  // U(use, segments)  – S[i] / S[i + 1], linked to the letters on the left.
+  // U(use, segments)  – S[i] / S[i + 1], linked to the letters of S on the right.
   const V = v => ({ v });
   const P = (part, s) => ({ part, s });
   const U = (use, s) => ({ use, s });
@@ -115,7 +115,7 @@ window.CodeStage = (() => {
 
   // ---------- DOM ----------
   let root, codeEl, lineEls, guideEls, verText, verPrev, verNext, playBtn, stepBtn, stopBtn;
-  let left, cinForm, cinInput, sBox, sCells, sIdx, sPtr, sName, evalEl, outEl, outPre, tip;
+  let dataEl, cinForm, cinInput, sBox, sCells, sIdx, sPtr, sName, evalEl, outEl, outPre, tip;
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -183,8 +183,8 @@ window.CodeStage = (() => {
   function build() {
     root = document.getElementById("dbg");
 
-    // Right: toolbar + code.
-    const right = el("div", "dbg-right");
+    // Left: toolbar + code.
+    const codePane = el("div", "dbg-code");
     const bar = el("div", "dbg-bar");
     playBtn = button("dbgPlay", "Run step by step (F5)", ICONS.play);
     stepBtn = button("dbgStep", "Next step (F10)", ICONS.step);
@@ -216,10 +216,10 @@ window.CodeStage = (() => {
       codeEl.append(row);
       return row;
     });
-    right.append(bar, codeEl);
+    codePane.append(bar, codeEl);
 
-    // Left: cin input, S, evaluation, output.
-    left = el("div", "dbg-left");
+    // Right: cin input, S, evaluation, output.
+    dataEl = el("div", "dbg-data");
 
     cinForm = el("form", "cin");
     cinForm.hidden = true;
@@ -257,13 +257,13 @@ window.CodeStage = (() => {
     outPre = el("pre", "out-text");
     outEl.append(el("span", "out-label", "output"), outPre);
 
-    left.append(cinForm, sBox, evalEl, outEl);
+    dataEl.append(cinForm, sBox, evalEl, outEl);
 
     tip = el("div", "tip");
     tip.hidden = true;
     tip.setAttribute("role", "tooltip");
 
-    root.append(left, right, tip);
+    root.append(codePane, dataEl, tip);
     wire();
   }
 
@@ -299,7 +299,7 @@ window.CodeStage = (() => {
     const vis = VERSIONS[vi];
     gen = program(l => vis.has(l));
     finished = false;
-    clearLeft();
+    clearData();
     advance(gen.next());
   }
 
@@ -320,7 +320,7 @@ window.CodeStage = (() => {
     const ev = cur;
     const r = gen.next(value);
     lastWasErase = ev.erase !== undefined;
-    syncLeft(ev);
+    syncData(ev);
     advance(r);
   }
 
@@ -352,7 +352,7 @@ window.CodeStage = (() => {
     gen = null; cur = null; vm = null;
     playing = false; finished = false; lastWasErase = false;
     closeCin();
-    clearLeft();
+    clearData();
     render();
   }
 
@@ -376,16 +376,16 @@ window.CodeStage = (() => {
     playBtn.title = playLabel;
     stopBtn.disabled = !gen;
 
-    markLeft();
+    markData();
     renderEval();
     renderTip();
   }
 
-  // ---------- Rendering: left side (S, i, evaluation, output) ----------
+  // ---------- Rendering: data side (S, i, evaluation, output) ----------
   let shown;     // the string currently drawn
   let cell = 64; // letter cell size (px)
 
-  function clearLeft() {
+  function clearData() {
     shown = undefined;
     sBox.hidden = true;
     sCells.replaceChildren();
@@ -406,7 +406,7 @@ window.CodeStage = (() => {
   }
 
   function sizeFor(n) {
-    const avail = left.clientWidth - 90;
+    const avail = dataEl.clientWidth - 90;
     return Math.max(26, Math.floor(Math.min(84, avail / Math.max(n, 1), window.innerHeight * 0.14)));
   }
 
@@ -461,8 +461,8 @@ window.CodeStage = (() => {
     shown = shown.slice(0, k) + shown.slice(k + 1);
   }
 
-  // After a step ran: bring the left side in line with the program state.
-  function syncLeft(ev) {
+  // After a step ran: bring the data side in line with the program state.
+  function syncData(ev) {
     if (vm.S === undefined) { sBox.hidden = true; return; }
     if (ev.erase !== undefined && shown !== undefined) eraseAt(ev.erase);
     else if (vm.S !== shown) drawS(vm.S, ev.line === 7);
@@ -470,7 +470,7 @@ window.CodeStage = (() => {
   }
 
   // Highlights for the step about to run: S[i] / S[i + 1], the letter to erase, i.
-  function markLeft() {
+  function markData() {
     const cells = liveCells();
     cells.forEach(c => c.classList.remove("si", "si1", "x"));
     if (cur && cur.si !== undefined) {

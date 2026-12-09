@@ -20,13 +20,13 @@ Deployed with GitHub Pages from `main`.
 - Hover the column to see each word's place in the order (`1.`, `2.`, ...).
 
 ## Stage 3: the code, step by step
-- The solution appears version by version (12 versions, as on slides 2–13 of the lesson deck);
+- The solution appears on the left, version by version (12 versions, as on slides 2–13 of the lesson deck);
   lines keep their final positions and newly added lines flash briefly.
 - ▶ runs the current version step by step like a debugger (⏸ pauses), ⤼ executes one step,
   ■ stops. The interpreter runs exactly the code shown, so e.g. version 6 (`erase` without
   `break`) really removes several letters.
-- When `cin >> S` runs, an input box appears on the left (lowercase a–z, 2–20 letters).
-- On the left, `S` is drawn letter by letter with its indices and an `i` pointer; conditions
+- When `cin >> S` runs, an input box appears on the right (lowercase a–z, 2–20 letters).
+- On the right, `S` is drawn letter by letter with its indices and an `i` pointer; conditions
   show their evaluation (`'b' > 'a' → true`); `cout` shows the output.
 - `S[i]` / `S[i + 1]` are boxed in blue / orange both in the code and on the letters;
   the letter about to be erased gets a red X, then zooms away.
