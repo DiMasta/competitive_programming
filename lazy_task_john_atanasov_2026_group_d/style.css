@@ -390,9 +390,10 @@ body[data-mode="code"] .column { display: none; }
   bottom: 76px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  /* room under the code for the watch table (same with it on or off) */
-  padding-bottom: 3em;
+  /* Top-aligned at the spot that centers the longest code (Full, 23
+     lines): the toolbar stays put whichever solution or step is shown. */
+  justify-content: flex-start;
+  padding-top: max(12px, calc((100vh - 112px - 36em) / 2));
   font-size: min(22px, calc((100vh - 170px) / 36), calc(47vw / 30));
 }
 
@@ -720,6 +721,8 @@ body[data-mode="code"] .column { display: none; }
   appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
+  width: 128px; /* fixed, so the buttons next to it don't shift */
   gap: 6px;
   height: 34px;
   padding: 0 8px 0 12px;
