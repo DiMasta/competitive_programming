@@ -502,9 +502,33 @@ body[data-mode="code"] .column { display: none; }
   height: var(--cell);
 }
 
-.svar.editing .svar-cells {
-  min-width: calc(6 * var(--cell));
-  box-shadow: 0 2px 0 var(--cur-edge);
+.svar.editing .svar-cells { min-width: calc(6 * var(--cell)); }
+
+/* The input box: just a rectangle with a glowing outline around the cells.
+   Drawn outside the cells, so the letters don't move when it goes away. */
+.svar-cells::before {
+  content: "";
+  position: absolute;
+  inset: -0.07em -0.1em;
+  border: 2px solid var(--cur-edge);
+  border-radius: 0.08em;
+  box-shadow: 0 0 6px color-mix(in srgb, var(--cur-edge) 70%, transparent),
+              0 0 18px color-mix(in srgb, var(--cur-edge) 45%, transparent),
+              inset 0 0 10px color-mix(in srgb, var(--cur-edge) 25%, transparent);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.svar.editing .svar-cells::before {
+  opacity: 1;
+  animation: box-glow 2.4s ease-in-out infinite;
+}
+@keyframes box-glow {
+  50% {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--cur-edge) 85%, transparent),
+                0 0 28px color-mix(in srgb, var(--cur-edge) 55%, transparent),
+                inset 0 0 14px color-mix(in srgb, var(--cur-edge) 30%, transparent);
+  }
 }
 .scell.sel { background: color-mix(in srgb, var(--si) 22%, transparent); }
 
@@ -539,17 +563,10 @@ body[data-mode="code"] .column { display: none; }
 .svar-caret.blink { animation: caret-blink 1s steps(1) infinite; }
 @keyframes caret-blink { 50% { opacity: 0; } }
 
-.svar-hint {
-  display: none;
-  margin-top: 0.5em;
-  font: 14px/1 var(--code-font);
-  color: var(--muted);
-  white-space: pre;
-}
-.svar.editing .svar-hint { display: block; }
 .svar.editing .svar-idx,
 .svar.editing .svar-ptr { visibility: hidden; }
-.svar.invalid .svar-cells { animation: shake 360ms ease-out; box-shadow: 0 2px 0 var(--accent); }
+.svar.invalid .svar-cells { animation: shake 360ms ease-out; }
+.svar.invalid .svar-cells::before { border-color: var(--accent); }
 
 @keyframes shake {
   20% { transform: translateX(-6px); }

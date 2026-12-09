@@ -26,7 +26,7 @@ Deployed with GitHub Pages from `main`.
   ■ stops. The interpreter runs exactly the code shown, so e.g. version 6 (`erase` without
   `break`) really removes several letters.
 - When `cin >> S` runs, you type the word on the right straight into its letter cells
-  (lowercase a–z, 2–20 letters). After Enter the letters stay exactly where they were typed:
+  (lowercase a–z, 2–20 letters): an empty box with a glowing outline and a cursor. After Enter the letters stay exactly where they were typed:
   the word keeps that left edge for the whole run, with its indices and an `i` pointer below;
   `cout` shows the output underneath.
 - `S[i]` / `S[i + 1]` are boxed in blue / orange both in the code and on the letters;

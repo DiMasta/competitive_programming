@@ -19,7 +19,7 @@ window.CodeStage = (() => {
   const L = (ind, ...s) => ({ ind, s });
 
   const LINES = [
-    /*  1 */ L(0, ["pp", "#include"], ["st", "<iostream>"]),
+    /*  1 */ L(0, ["pp", "#include"], " ", ["st", "<iostream>"]),
     /*  2 */ L(0),
     /*  3 */ L(0, ["ty", "using"], " ", ["ty", "namespace"], " std;"),
     /*  4 */ L(0),
@@ -114,7 +114,7 @@ window.CodeStage = (() => {
 
   // ---------- DOM ----------
   let root, codeEl, lineEls, guideEls, verText, verPrev, verNext, playBtn, stepBtn, stopBtn;
-  let dataEl, cinInput, cinHint, caret, sBox, sCells, sIdx, sPtr, outEl, outPre, tip;
+  let dataEl, cinInput, caret, sBox, sCells, sIdx, sPtr, outEl, outPre, tip;
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -236,14 +236,13 @@ window.CodeStage = (() => {
     sIdx = el("div", "svar-idx");
     sPtr = el("div", "svar-ptr");
     sPtr.append(el("span", "ptr-arrow", "▲"), el("span", "tk-va", "i"));
-    cinHint = el("div", "svar-hint", "cin >> S   ·   Enter ↵");
     outEl = el("div", "out");
     outEl.hidden = true;
     outPre = el("pre", "out-text");
     outEl.append(el("span", "out-label", "output"), outPre);
     const sMain = el("div", "svar-main"); // cells + indices; i, caret and input align to it
     sMain.append(sCells, caret, cinInput, sIdx, sPtr);
-    sBox.append(sMain, cinHint, outEl);
+    sBox.append(sMain, outEl);
     dataEl.append(sBox);
 
     tip = el("div", "tip");
@@ -483,7 +482,6 @@ window.CodeStage = (() => {
   }
 
   // ---------- cin: typing straight into the word's cells ----------
-  let lastInput = "baba";
 
   function openCin() {
     if (editing) { cinInput.focus(); return; }
@@ -491,9 +489,8 @@ window.CodeStage = (() => {
     sBox.hidden = false;
     sBox.classList.add("editing");
     placeBox();
-    cinInput.value = lastInput;
+    cinInput.value = "";
     cinInput.focus();
-    cinInput.select();
     renderInput();
   }
 
@@ -522,7 +519,6 @@ window.CodeStage = (() => {
       sBox.classList.remove("invalid"); void sBox.offsetWidth; sBox.classList.add("invalid");
       return;
     }
-    lastInput = w;
     // The typed letters stay exactly where they are: they now are S.
     editing = false;
     sBox.classList.remove("editing");
